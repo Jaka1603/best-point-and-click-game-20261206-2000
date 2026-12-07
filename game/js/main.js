@@ -7,6 +7,7 @@ const G = {
   room: 'shop',
   mode: 'title',
   customerIndex: 0,
+  talked: {},
   served: [],
   cupRecipe: null,
   clockReady: false,
@@ -30,6 +31,7 @@ function resetGame() {
   G.room = 'shop';
   G.mode = 'play';
   G.customerIndex = 0;
+  G.talked = {};
   G.served = [];
   G.cupRecipe = null;
   G.clockReady = false;
@@ -81,22 +83,27 @@ function doHotspotAction(h) {
     return;
   }
   if (h.action === 'clock') {
-    if (PUZZLE.tokens >= 3 && !PUZZLE.clockDone) {
+    if (PUZZLE.cogsInstalled < 4 && inventoryHas('cog')) {
+      installCog();
+    } else if (PUZZLE.cogsInstalled >= 4 && !PUZZLE.clockDone) {
       G.mode = 'clock';
       playSfx('click');
     } else if (PUZZLE.clockDone) {
       say(['Marlo: Twelve chimes, Pip. The shop remembers.']);
     } else {
-      say(['Pip: The giant clock. Its hands are spoons — and it only opens for three cogs. (' +
-        PUZZLE.tokens + '/3)']);
+      say(['Pip: The giant clock. Its hands are spoons — and it wants four cogs fitted, one by one. (' +
+        PUZZLE.cogsInstalled + '/4)']);
     }
     return;
   }
   if (h.action === 'marlo') {
     const c = currentCustomer();
-    if (PUZZLE.memory > 0) {
-      say([marloMemoryLine(PUZZLE.memoryLog[PUZZLE.memoryLog.length - 1]),
+    if (PUZZLE.memory > 0 && PUZZLE.lastWrong) {
+      say([marloMemoryLine(PUZZLE.lastWrong),
         'Marlo: Listen to the story, Pip. The tea is in the story.']);
+    } else if (PUZZLE.successLog.length > 0) {
+      say([marloSuccessLine(PUZZLE.successLog[PUZZLE.successLog.length - 1]),
+        'Marlo: Keep listening like that, Pip.']);
     } else if (c) {
       say(MARLO_LINES.greet);
     }
@@ -114,11 +121,18 @@ function doHotspotAction(h) {
     }
     if (PUZZLE.tea || PUZZLE.add) {
       say(['Pip: The cup is not ready yet. ' +
-        (PUZZLE.tea ? '' : 'I still need a tea from the chest. ') +
-        (PUZZLE.add ? '' : 'I still need a sweetener from the rack. ')]);
+        (PUZZLE.tea ? '' : 'I still need a tea — the chest, or the mint in the pantry pot. ') +
+        (PUZZLE.add ? '' : 'I still need a sweetener from the pantry. ')]);
       return;
     }
-    say(c.intro.concat([c.hint]));
+    // First talk: the story. Talk again: a deeper beat of
+    // the same story, and the hint told once more.
+    if (!G.talked[c.id]) {
+      G.talked[c.id] = true;
+      say(c.intro.concat([c.hint]));
+    } else {
+      say(c.askAgain.concat([c.hintRepeat]));
+    }
     return;
   }
   if (h.action === 'menu') {
@@ -148,11 +162,60 @@ function doHotspotAction(h) {
     G.choice = {
       kind: 'tea',
       title: 'Pick a tea',
-      subtitle: 'The chest holds three teas. The story tells you which one — listen to it.',
-      options: TEAS
+      subtitle: 'The chest holds chamomile and black tea. The mint grows in the herb pot by the sill.',
+      options: TEAS.filter((t) => t.id !== 'mint')
     };
     G.mode = 'choice';
     playSfx('click');
+    return;
+  }
+  if (h.action === 'herbPot') {
+    if (PUZZLE.tea) {
+      say(['Pip: I already picked ' + TEAS.find((t) => t.id === PUZZLE.tea).name + '.']);
+      return;
+    }
+    PUZZLE.tea = 'mint';
+    inventoryAdd('mint');
+    playSfx('pickup');
+    say(['Pip: Fresh mint leaves, picked from the pot. Cool and green, straight from a garden.']);
+    return;
+  }
+  if (h.action === 'flourSack') {
+    if (!PUZZLE.sugarRevealed) {
+      PUZZLE.sugarRevealed = true;
+      playSfx('pickup');
+      say(['Pip: Behind the flour sack — the missing sugar tin! Marlo hid it from the mice.']);
+      return;
+    }
+    if (PUZZLE.add) {
+      say(['Pip: I already picked ' + ADDS.find((a) => a.id === PUZZLE.add).name + '.']);
+      return;
+    }
+    PUZZLE.add = 'sugar';
+    inventoryAdd('sugar');
+    playSfx('pickup');
+    say(['Pip: A scoop of sugar from the hidden tin. A little sweetness, kept safe.']);
+    return;
+  }
+  if (h.action === 'fruitBasket') {
+    if (PUZZLE.add) {
+      say(['Pip: I already picked ' + ADDS.find((a) => a.id === PUZZLE.add).name + '.']);
+      return;
+    }
+    PUZZLE.add = 'lemon';
+    inventoryAdd('lemon');
+    playSfx('pickup');
+    say(['Pip: Lemon peel from the basket. Sharp and bright, to cut through the cold.']);
+    return;
+  }
+  if (h.action === 'clothShelf') {
+    if (inventoryHas('cloth')) {
+      say(['Pip: I already have a linen cloth.']);
+      return;
+    }
+    inventoryAdd('cloth');
+    playSfx('pickup');
+    say(['Pip: A clean linen cloth. Soft enough to polish brass without a scratch.']);
     return;
   }
   if (h.action === 'spiceRack') {
@@ -160,11 +223,15 @@ function doHotspotAction(h) {
       say(['Pip: I already picked ' + ADDS.find((a) => a.id === PUZZLE.add).name + '.']);
       return;
     }
+    const rackOptions = ADDS.filter((a) => a.id === 'honey' ||
+      (a.id === 'sugar' && PUZZLE.sugarRevealed));
     G.choice = {
       kind: 'add',
       title: 'Pick a sweetener',
-      subtitle: 'Honey, sugar or lemon peel. The story tells you which one — listen to it.',
-      options: ADDS
+      subtitle: PUZZLE.sugarRevealed
+        ? 'Honey and the found sugar. Lemons live in the fruit basket.'
+        : 'Only honey sits here — the sugar tin is missing, and lemons live in the fruit basket.',
+      options: rackOptions
     };
     G.mode = 'choice';
     playSfx('click');
@@ -288,6 +355,12 @@ canvas.addEventListener('click', (e) => {
   }
   const slot = inventorySlotAt(p.x, p.y);
   if (slot) {
+    // Clicking a second item with one selected tries to
+    // combine them — cloth on a rusty cog, tongs on a jar.
+    if (INVENTORY.selected && INVENTORY.selected !== slot.id &&
+      tryCombine(INVENTORY.selected, slot.id)) {
+      return;
+    }
     inventorySelect(slot.id);
     return;
   }

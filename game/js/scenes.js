@@ -1,4 +1,4 @@
-// scenes.js — the two rooms and their nine hotspots.
+// scenes.js — the two rooms and their fourteen hotspots.
 // A hotspot is a named, clickable region with a verb, a look
 // line, and the action it performs when Pip reaches it.
 
@@ -107,8 +107,44 @@ const SCENES = {
         verb: 'Take',
         shape: 'rect',
         x: 950, y: 60, w: 330, h: 260,
-        look: 'Jars of honey, sugar and lemon peel, glowing like amber in the lamplight.',
+        look: 'Jars of honey glow like amber in the lamplight. The sugar tin is missing, though.',
         action: 'spiceRack'
+      },
+      {
+        id: 'herbPot',
+        label: 'Herb Pot',
+        verb: 'Take',
+        shape: 'rect',
+        x: 300, y: 210, w: 130, h: 150,
+        look: 'A pot of mint on the pantry sill, green and cool, smelling of the weaver\u2019s garden.',
+        action: 'herbPot'
+      },
+      {
+        id: 'flourSack',
+        label: 'Flour Sack',
+        verb: 'Look',
+        shape: 'rect',
+        x: 40, y: 470, w: 170, h: 180,
+        look: 'A flour sack, slumped in the corner. Something hard knocks inside it.',
+        action: 'flourSack'
+      },
+      {
+        id: 'fruitBasket',
+        label: 'Fruit Basket',
+        verb: 'Take',
+        shape: 'rect',
+        x: 1030, y: 440, w: 200, h: 140,
+        look: 'A basket of lemons by the pantry table, bright as little suns.',
+        action: 'fruitBasket'
+      },
+      {
+        id: 'clothShelf',
+        label: 'Linen Shelf',
+        verb: 'Take',
+        shape: 'rect',
+        x: 1120, y: 340, w: 150, h: 100,
+        look: 'Folded linen cloths, soft and clean — good for polishing small brass things.',
+        action: 'clothShelf'
       }
     ]
   }

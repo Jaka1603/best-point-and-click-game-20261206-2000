@@ -72,39 +72,45 @@ function drawPantryDoor(ctx, now) {
   ctx.restore();
 }
 
-// Pulsing golden glow on every hotspot, brighter on hover.
-// The glow is what makes a hotspot look usable at a glance.
+// Hotspot markers: no debug frames — each hotspot carries
+// one small glowing diamond at its anchor point, ringed by
+// a soft pulsing circle. Hover makes the diamond grow.
+function hotspotAnchor(h) {
+  if (h.shape === 'circle') return { x: h.cx, y: h.cy - h.r + 34 };
+  return { x: h.x + h.w / 2, y: h.y + Math.min(44, h.h / 3) };
+}
+
 function drawHotspotGlows(ctx, roomId, now) {
   const list = SCENES[roomId].hotspots;
   for (let i = 0; i < list.length; i++) {
     const h = list[i];
+    const a = hotspotAnchor(h);
     const isHover = CURSOR.hover === h;
-    const pulse = 0.45 + 0.3 * Math.sin(now / 350 + i * 1.3);
-    const alpha = isHover ? 0.95 : pulse;
+    const phase = (now / 1400 + i * 0.23) % 1;
     ctx.save();
-    ctx.strokeStyle = 'rgba(232, 190, 90, ' + alpha.toFixed(3) + ')';
-    ctx.lineWidth = isHover ? 4 : 3;
-    ctx.shadowColor = 'rgba(232, 190, 90, 0.8)';
-    ctx.shadowBlur = isHover ? 18 : 10;
-    if (h.shape === 'circle') {
-      ctx.beginPath();
-      ctx.arc(h.cx, h.cy, h.r + 4, 0, Math.PI * 2);
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.roundRect(h.x + 2, h.y + 2, h.w - 4, h.h - 4, 14);
-      ctx.stroke();
-    }
-    // Small diamond marker at the hotspot's top.
-    const mx = h.shape === 'circle' ? h.cx : h.x + h.w / 2;
-    const my = h.shape === 'circle' ? h.cy - h.r - 6 : h.y - 4;
-    ctx.fillStyle = 'rgba(242, 227, 194, ' + alpha.toFixed(3) + ')';
+    // Soft pulse ring, expanding and fading around the anchor.
+    ctx.strokeStyle = 'rgba(232, 190, 90, ' + (0.55 * (1 - phase)).toFixed(3) + ')';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(mx, my - 8);
-    ctx.lineTo(mx + 6, my);
-    ctx.lineTo(mx, my + 8);
-    ctx.lineTo(mx - 6, my);
+    ctx.arc(a.x, a.y, 9 + phase * 15, 0, Math.PI * 2);
+    ctx.stroke();
+    // The diamond itself, warm cream with a golden glow.
+    const s = isHover ? 11 : 8.5;
+    const bob = Math.sin(now / 420 + i * 1.3) * 2;
+    ctx.shadowColor = 'rgba(232, 190, 90, 0.95)';
+    ctx.shadowBlur = isHover ? 20 : 12;
+    ctx.fillStyle = isHover ? '#ffe9a8' : '#f2e3c2';
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y - s + bob);
+    ctx.lineTo(a.x + s * 0.72, a.y + bob);
+    ctx.lineTo(a.x, a.y + s + bob);
+    ctx.lineTo(a.x - s * 0.72, a.y + bob);
     ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = PALETTE.brass;
+    ctx.beginPath();
+    ctx.arc(a.x, a.y + bob, 2.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -127,6 +133,36 @@ function drawClockHands(ctx, now) {
   ctx.strokeStyle = PALETTE.ink;
   ctx.lineWidth = 3;
   ctx.stroke();
+  // Fitted cogs along the clock's lower rim: the gear train
+  // fills in visibly, 0/4 to 4/4, as the player installs.
+  for (let i = 0; i < 4; i++) {
+    const gx = -66 + i * 44;
+    const gy = 148;
+    const filled = i < PUZZLE.cogsInstalled;
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.rotate(now / (filled ? 900 : 4000) + i);
+    ctx.fillStyle = filled ? PALETTE.brass : 'rgba(120, 100, 70, 0.35)';
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let k = 0; k < 8; k++) {
+      const ang = (k / 8) * Math.PI * 2;
+      const rr = k % 2 === 0 ? 17 : 12;
+      const px = Math.cos(ang) * rr;
+      const py = Math.sin(ang) * rr;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#171008';
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -185,11 +221,101 @@ function drawSteam(ctx, x, y, now) {
 
 function drawShadow(ctx, x, y, w) {
   ctx.save();
-  ctx.fillStyle = 'rgba(10, 8, 4, 0.35)';
+  const g = ctx.createRadialGradient(x, y, 2, x, y, w);
+  g.addColorStop(0, 'rgba(10, 8, 4, 0.42)');
+  g.addColorStop(0.7, 'rgba(10, 8, 4, 0.22)');
+  g.addColorStop(1, 'rgba(10, 8, 4, 0)');
+  ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.ellipse(x, y, w, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y, w, 11, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+// A painted head: gradient skin, ears, then a detailed face —
+// white eyes with dark pupils and a catchlight, arched brows,
+// a nose line, rosy cheeks and an expressive mouth. The mood
+// picks the brow angle and the mouth curve.
+function drawHeadBase(ctx, r, skinLight, skinDark) {
+  const g = ctx.createLinearGradient(-r, -r, r, r);
+  g.addColorStop(0, skinLight);
+  g.addColorStop(1, skinDark);
+  ctx.fillStyle = g;
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(-r - 2, 2, r * 0.22, 0, Math.PI * 2);
+  ctx.arc(r + 2, 2, r * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawFace(ctx, r, mood) {
+  const ey = -r * 0.08;
+  const ex = r * 0.38;
+  // Eye whites.
+  ctx.fillStyle = '#fffaf0';
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 1.6;
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(s * ex, ey, r * 0.17, r * 0.21, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Pupil and catchlight.
+    ctx.fillStyle = PALETTE.ink;
+    ctx.beginPath();
+    ctx.arc(s * ex, ey + 1, r * 0.085, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(s * ex + 2, ey - 2, r * 0.032, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Brows: raised for kindly, slanted for stern, low for sleepy.
+  ctx.strokeStyle = '#4a2c14';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  const browLift = mood === 'sleepy' ? 3 : -3;
+  const browTilt = mood === 'stern' ? 4 : 0;
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(s * ex - r * 0.17, ey - r * 0.34 + browLift + (s < 0 ? browTilt : -browTilt) * 0);
+    ctx.quadraticCurveTo(s * ex, ey - r * 0.44 + browLift - browTilt * s * 0.4,
+      s * ex + r * 0.17, ey - r * 0.34 + browLift);
+    ctx.stroke();
+  }
+  // Nose.
+  ctx.strokeStyle = 'rgba(120, 70, 30, 0.65)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(1, ey + r * 0.12);
+  ctx.quadraticCurveTo(4, ey + r * 0.3, 0, ey + r * 0.36);
+  ctx.stroke();
+  // Cheeks.
+  ctx.fillStyle = 'rgba(214, 110, 70, 0.35)';
+  ctx.beginPath();
+  ctx.arc(-r * 0.55, ey + r * 0.34, r * 0.16, 0, Math.PI * 2);
+  ctx.arc(r * 0.55, ey + r * 0.34, r * 0.16, 0, Math.PI * 2);
+  ctx.fill();
+  // Mouth: smile, small o for sleepy, flat for stern.
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  if (mood === 'sleepy') {
+    ctx.arc(0, ey + r * 0.58, r * 0.09, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (mood === 'stern') {
+    ctx.moveTo(-r * 0.18, ey + r * 0.6);
+    ctx.lineTo(r * 0.18, ey + r * 0.6);
+    ctx.stroke();
+  } else {
+    ctx.arc(0, ey + r * 0.42, r * 0.3, 0.2 * Math.PI, 0.8 * Math.PI);
+    ctx.stroke();
+  }
 }
 
 function drawPip(ctx, x, y, scale, walking, bobPhase, facing) {
@@ -197,80 +323,145 @@ function drawPip(ctx, x, y, scale, walking, bobPhase, facing) {
   ctx.translate(x, y);
   ctx.scale(facing * scale, scale);
   const bob = walking ? Math.sin(bobPhase) * 4 : Math.sin(bobPhase * 0.2) * 1.5;
-  drawShadow(ctx, 0, 2, 55);
-  // Legs.
+  drawShadow(ctx, 0, 2, 58);
+  // Shoes and trousers, shaded with a warm gradient.
   const legSwing = walking ? Math.sin(bobPhase) * 10 : 0;
-  ctx.fillStyle = '#3a2c1e';
   ctx.strokeStyle = PALETTE.ink;
   ctx.lineWidth = 3;
-  ctx.fillRect(-18 + legSwing, -58, 14, 58);
-  ctx.strokeRect(-18 + legSwing, -58, 14, 58);
-  ctx.fillRect(4 - legSwing, -58, 14, 58);
-  ctx.strokeRect(4 - legSwing, -58, 14, 58);
-  // Apron body.
-  ctx.fillStyle = PALETTE.teal;
+  for (const s of [-1, 1]) {
+    const lx = s < 0 ? -18 + legSwing : 4 - legSwing;
+    const lg = ctx.createLinearGradient(lx, -58, lx + 14, 0);
+    lg.addColorStop(0, '#4a3623');
+    lg.addColorStop(1, '#2c1e11');
+    ctx.fillStyle = lg;
+    ctx.fillRect(lx, -58, 14, 52);
+    ctx.strokeRect(lx, -58, 14, 52);
+    ctx.fillStyle = '#1d130a';
+    ctx.beginPath();
+    ctx.ellipse(lx + 7, -3, 11, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  // Teal coat body with gradient shade and a cream apron.
+  const bg = ctx.createLinearGradient(-44, -190, 44, -50);
+  bg.addColorStop(0, '#2a6a63');
+  bg.addColorStop(0.55, PALETTE.teal);
+  bg.addColorStop(1, PALETTE.tealDeep);
+  ctx.fillStyle = bg;
   ctx.beginPath();
-  ctx.moveTo(-34, -58);
-  ctx.lineTo(34, -58);
-  ctx.lineTo(44, -150);
-  ctx.lineTo(-44, -150);
+  ctx.moveTo(-34, -52);
+  ctx.lineTo(34, -52);
+  ctx.lineTo(44, -152);
+  ctx.lineTo(-44, -152);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  // Cream shirt and collar.
-  ctx.fillStyle = PALETTE.cream;
+  ctx.fillStyle = '#efdfba';
   ctx.beginPath();
-  ctx.moveTo(-30, -150);
-  ctx.lineTo(30, -150);
-  ctx.lineTo(24, -185);
-  ctx.lineTo(-24, -185);
+  ctx.moveTo(-24, -148);
+  ctx.lineTo(24, -148);
+  ctx.lineTo(28, -60);
+  ctx.lineTo(-28, -60);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  // Brass buttons.
+  // Apron pocket, waist strap and brass buttons.
+  ctx.strokeStyle = 'rgba(36, 26, 18, 0.7)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-13, -96, 26, 20);
+  ctx.beginPath();
+  ctx.moveTo(-44, -118);
+  ctx.lineTo(44, -118);
+  ctx.stroke();
   ctx.fillStyle = PALETTE.brass;
-  ctx.beginPath();
-  ctx.arc(0, -130, 4, 0, Math.PI * 2);
-  ctx.arc(0, -105, 4, 0, Math.PI * 2);
-  ctx.fill();
-  // Arm and brass tray, held out in front.
   ctx.strokeStyle = PALETTE.ink;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 1.5;
+  for (const by of [-136, -126]) {
+    ctx.beginPath();
+    ctx.arc(0, by + 10, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  // Cream shirt, collar and red neckerchief.
+  ctx.fillStyle = PALETTE.cream;
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(20, -170);
-  ctx.quadraticCurveTo(52, -150, 58, -128);
+  ctx.moveTo(-30, -152);
+  ctx.lineTo(30, -152);
+  ctx.lineTo(23, -186);
+  ctx.lineTo(-23, -186);
+  ctx.closePath();
+  ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = PALETTE.brass;
+  ctx.fillStyle = PALETTE.red;
+  ctx.beginPath();
+  ctx.moveTo(-12, -184);
+  ctx.lineTo(12, -184);
+  ctx.lineTo(0, -164);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Arm and brass tray, held out in front — with the cup
+  // and its steam when Pip is carrying one.
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(20, -168);
+  ctx.quadraticCurveTo(50, -152, 56, -130);
+  ctx.stroke();
+  ctx.strokeStyle = '#d9a06a';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(20, -168);
+  ctx.quadraticCurveTo(50, -152, 56, -130);
+  ctx.stroke();
+  const tg = ctx.createLinearGradient(28, -136, 96, -120);
+  tg.addColorStop(0, '#e5bc6a');
+  tg.addColorStop(1, '#a87c2c');
+  ctx.fillStyle = tg;
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.ellipse(62, -128, 34, 8, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  // Head.
+  if (typeof inventoryHas === 'function' && inventoryHas('cup')) {
+    ctx.fillStyle = '#f7ecd2';
+    ctx.beginPath();
+    ctx.moveTo(48, -146);
+    ctx.lineTo(76, -146);
+    ctx.lineTo(72, -130);
+    ctx.lineTo(52, -130);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#8a5a28';
+    ctx.beginPath();
+    ctx.ellipse(62, -146, 14, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Head with a detailed face and a swept brown fringe.
   ctx.translate(0, bob);
-  ctx.fillStyle = PALETTE.skin;
-  ctx.beginPath();
-  ctx.arc(0, -215, 30, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.save();
+  ctx.translate(0, -216);
+  drawHeadBase(ctx, 30, '#f4cd9c', '#dd9f66');
+  drawFace(ctx, 30, 'kind');
+  const hg = ctx.createLinearGradient(-30, -34, 30, -6);
+  hg.addColorStop(0, '#6b4423');
+  hg.addColorStop(1, '#3c2310');
+  ctx.fillStyle = hg;
   ctx.strokeStyle = PALETTE.ink;
-  ctx.lineWidth = 4;
-  ctx.stroke();
-  // Hair cap.
-  ctx.fillStyle = '#4a2c14';
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(0, -222, 30, Math.PI, Math.PI * 2);
+  ctx.arc(0, -4, 30, Math.PI * 1.02, Math.PI * 1.98);
+  ctx.quadraticCurveTo(18, -16, 4, -20);
+  ctx.quadraticCurveTo(-12, -24, -30, -10);
+  ctx.closePath();
   ctx.fill();
-  ctx.fillRect(-30, -228, 60, 10);
-  // Eyes and smile.
-  ctx.fillStyle = PALETTE.ink;
-  ctx.beginPath();
-  ctx.arc(-11, -214, 3.5, 0, Math.PI * 2);
-  ctx.arc(11, -214, 3.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = PALETTE.ink;
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.arc(0, -204, 9, 0.15 * Math.PI, 0.85 * Math.PI);
   ctx.stroke();
+  ctx.restore();
   ctx.restore();
 }
 
@@ -278,68 +469,123 @@ function drawMarlo(ctx, x, y, scale) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
-  drawShadow(ctx, 0, 2, 50);
-  // Long amber coat.
-  ctx.fillStyle = PALETTE.amber;
+  drawShadow(ctx, 0, 2, 54);
+  // Long amber coat with gradient shade and a dark hem.
+  const cg = ctx.createLinearGradient(-38, -140, 38, 0);
+  cg.addColorStop(0, '#eec25e');
+  cg.addColorStop(0.5, PALETTE.amber);
+  cg.addColorStop(1, '#a8742a');
+  ctx.fillStyle = cg;
   ctx.strokeStyle = PALETTE.ink;
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(-30, 0);
-  ctx.lineTo(30, 0);
-  ctx.lineTo(38, -130);
-  ctx.lineTo(-38, -130);
+  ctx.moveTo(-32, 0);
+  ctx.lineTo(32, 0);
+  ctx.lineTo(40, -132);
+  ctx.lineTo(-40, -132);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  // Coat tails and buttons.
-  ctx.fillStyle = PALETTE.brass;
+  ctx.fillStyle = 'rgba(90, 55, 15, 0.5)';
+  ctx.fillRect(-33, -14, 66, 8);
+  // Teal waistcoat panel, brass buttons, watch chain.
+  ctx.fillStyle = PALETTE.teal;
   ctx.beginPath();
-  ctx.arc(0, -105, 4, 0, Math.PI * 2);
-  ctx.arc(0, -80, 4, 0, Math.PI * 2);
-  ctx.arc(0, -55, 4, 0, Math.PI * 2);
-  ctx.fill();
-  // Pocket watch chain.
-  ctx.strokeStyle = PALETTE.brass;
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(-20, -120);
-  ctx.quadraticCurveTo(0, -100, 18, -118);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(18, -112, 7, 0, Math.PI * 2);
-  ctx.stroke();
-  // Head.
-  ctx.fillStyle = PALETTE.skin;
-  ctx.beginPath();
-  ctx.arc(0, -158, 28, 0, Math.PI * 2);
+  ctx.moveTo(-13, -132);
+  ctx.lineTo(13, -132);
+  ctx.lineTo(9, -60);
+  ctx.lineTo(-9, -60);
+  ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = PALETTE.ink;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 2;
   ctx.stroke();
-  // Tall top hat.
-  ctx.fillStyle = '#241a12';
-  ctx.fillRect(-22, -218, 44, 48);
-  ctx.strokeRect(-22, -218, 44, 48);
-  ctx.fillRect(-32, -174, 64, 8);
-  ctx.strokeRect(-32, -174, 64, 8);
   ctx.fillStyle = PALETTE.brass;
-  ctx.fillRect(-22, -182, 44, 7);
-  // Spring-wound moustache.
-  ctx.strokeStyle = '#f2ead8';
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 1.4;
+  for (const by of [-112, -90, -68]) {
+    ctx.beginPath();
+    ctx.arc(0, by, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#e5bc6a';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-24, -122);
+  ctx.quadraticCurveTo(0, -98, 20, -120);
+  ctx.stroke();
+  ctx.fillStyle = '#f2e3c2';
+  ctx.beginPath();
+  ctx.arc(20, -112, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.strokeStyle = PALETTE.brass;
+  ctx.beginPath();
+  ctx.moveTo(20, -112);
+  ctx.lineTo(20, -117);
+  ctx.moveTo(20, -112);
+  ctx.lineTo(24, -110);
+  ctx.stroke();
+  // Head with a detailed stern-kindly face.
+  ctx.save();
+  ctx.translate(0, -160);
+  drawHeadBase(ctx, 28, '#f4cd9c', '#dd9f66');
+  drawFace(ctx, 28, 'stern');
+  // Grey side hair.
+  ctx.fillStyle = '#c9c2b8';
+  ctx.beginPath();
+  ctx.arc(-27, -6, 7, 0, Math.PI * 2);
+  ctx.arc(27, -6, 7, 0, Math.PI * 2);
+  ctx.fill();
+  // Spring-wound moustache, drawn over the mouth.
+  ctx.strokeStyle = '#f7f1e2';
+  ctx.lineWidth = 6;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(-4, -146);
-  ctx.quadraticCurveTo(-20, -138, -28, -150);
-  ctx.moveTo(4, -146);
-  ctx.quadraticCurveTo(20, -138, 28, -150);
+  ctx.moveTo(-3, 13);
+  ctx.quadraticCurveTo(-18, 22, -30, 9);
+  ctx.quadraticCurveTo(-34, 4, -29, 2);
+  ctx.moveTo(3, 13);
+  ctx.quadraticCurveTo(18, 22, 30, 9);
+  ctx.quadraticCurveTo(34, 4, 29, 2);
   ctx.stroke();
-  // Eyes.
-  ctx.fillStyle = PALETTE.ink;
+  ctx.strokeStyle = 'rgba(160, 150, 130, 0.8)';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(-11, -164, 3.5, 0, Math.PI * 2);
-  ctx.arc(11, -164, 3.5, 0, Math.PI * 2);
+  ctx.moveTo(-3, 13);
+  ctx.quadraticCurveTo(-18, 20, -28, 10);
+  ctx.moveTo(3, 13);
+  ctx.quadraticCurveTo(18, 20, 28, 10);
+  ctx.stroke();
+  // Tall top hat with a brass band and a tiny gear.
+  const hg2 = ctx.createLinearGradient(-24, -84, 24, -28);
+  hg2.addColorStop(0, '#3a2c1e');
+  hg2.addColorStop(1, '#171008');
+  ctx.fillStyle = hg2;
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 3;
+  ctx.fillRect(-23, -82, 46, 52);
+  ctx.strokeRect(-23, -82, 46, 52);
+  ctx.fillStyle = PALETTE.brass;
+  ctx.fillRect(-23, -40, 46, 8);
+  ctx.fillStyle = '#241a12';
+  ctx.beginPath();
+  ctx.ellipse(0, -28, 36, 7, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.brass;
+  ctx.beginPath();
+  ctx.arc(30, -58, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(30, -58, 2.6, 0, Math.PI * 2);
+  ctx.fillStyle = '#241a12';
+  ctx.fill();
+  ctx.restore();
   ctx.restore();
 }
 
@@ -347,11 +593,13 @@ function drawCustomer(ctx, c, x, y, scale) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
-  drawShadow(ctx, 0, 2, 48);
-  // Seated body.
+  drawShadow(ctx, 0, 2, 52);
+  // Seated body with a two-stop gradient in the customer's
+  // own colour, a collar and garment trim.
+  const bg2 = ctx.createLinearGradient(-40, -100, 40, 0);
+  bg2.addColorStop(0, c.color);
+  bg2.addColorStop(1, 'rgba(10, 8, 4, 0.45)');
   ctx.fillStyle = c.color;
-  ctx.strokeStyle = PALETTE.ink;
-  ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(-34, 0);
   ctx.lineTo(34, 0);
@@ -359,91 +607,233 @@ function drawCustomer(ctx, c, x, y, scale) {
   ctx.lineTo(-40, -95);
   ctx.closePath();
   ctx.fill();
-  ctx.stroke();
-  // Head.
-  ctx.fillStyle = PALETTE.skin;
-  ctx.beginPath();
-  ctx.arc(0, -122, 26, 0, Math.PI * 2);
+  ctx.fillStyle = bg2;
   ctx.fill();
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 4;
   ctx.stroke();
-  ctx.fillStyle = PALETTE.ink;
+  ctx.fillStyle = PALETTE.cream;
   ctx.beginPath();
-  ctx.arc(-10, -124, 3, 0, Math.PI * 2);
-  ctx.arc(10, -124, 3, 0, Math.PI * 2);
+  ctx.moveTo(-11, -95);
+  ctx.lineTo(11, -95);
+  ctx.lineTo(0, -78);
+  ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.brass;
+  ctx.beginPath();
+  ctx.arc(0, -58, 3.6, 0, Math.PI * 2);
+  ctx.arc(0, -38, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+  // Head with a detailed face; the mood fits the story.
+  ctx.save();
+  ctx.translate(0, -122);
+  const mood = c.id === 'watchman' ? 'sleepy' : (c.id === 'beekeeper' ? 'kind' : 'kind');
+  drawHeadBase(ctx, 26, '#f4cd9c', '#dd9f66');
+  drawFace(ctx, 26, mood);
+  ctx.restore();
+  ctx.translate(0, -122);
   if (c.id === 'watchman') {
-    // Flat cap and sleepy eyes, lantern at his side.
-    ctx.fillStyle = '#1c2f45';
+    // Flat cap, heavy sleepy eyelids, a scarf, and his
+    // lantern glowing at his side (body coords: +122).
+    const cg2 = ctx.createLinearGradient(-26, -26, 26, 0);
+    cg2.addColorStop(0, '#33507a');
+    cg2.addColorStop(1, '#16283f');
+    ctx.fillStyle = cg2;
     ctx.beginPath();
-    ctx.arc(0, -138, 26, Math.PI, Math.PI * 2);
+    ctx.arc(0, -14, 26, Math.PI, Math.PI * 2);
     ctx.fill();
-    ctx.fillRect(-28, -140, 56, 7);
+    ctx.fillRect(-30, -17, 60, 7);
     ctx.strokeStyle = PALETTE.ink;
-    ctx.strokeRect(-28, -140, 56, 7);
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(-30, -17, 60, 7);
+    // Eyelids half-closed over the eyes.
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-17, -3);
+    ctx.lineTo(-3, -3);
+    ctx.moveTo(3, -3);
+    ctx.lineTo(17, -3);
+    ctx.stroke();
+    // Woollen scarf.
+    ctx.fillStyle = '#7a8a99';
     ctx.strokeStyle = PALETTE.ink;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(-16, -124);
-    ctx.lineTo(-4, -124);
-    ctx.moveTo(4, -124);
-    ctx.lineTo(16, -124);
+    ctx.roundRect(-16, 20, 32, 10, 4);
+    ctx.fill();
     ctx.stroke();
+    ctx.fillRect(6, 28, 9, 16);
+    ctx.strokeRect(6, 28, 9, 16);
+    // Lantern.
     ctx.fillStyle = PALETTE.brass;
-    ctx.fillRect(44, -40, 16, 22);
-    ctx.strokeRect(44, -40, 16, 22);
-    ctx.fillStyle = 'rgba(255, 210, 110, 0.9)';
+    ctx.fillRect(44, 80, 16, 24);
+    ctx.strokeRect(44, 80, 16, 24);
+    const lg2 = ctx.createRadialGradient(52, 92, 1, 52, 92, 12);
+    lg2.addColorStop(0, 'rgba(255, 225, 140, 1)');
+    lg2.addColorStop(1, 'rgba(255, 190, 80, 0.25)');
+    ctx.fillStyle = lg2;
     ctx.beginPath();
-    ctx.arc(52, -29, 7, 0, Math.PI * 2);
+    ctx.arc(52, 92, 8, 0, Math.PI * 2);
     ctx.fill();
   } else if (c.id === 'postman') {
-    // Red cap, satchel strap, rosy cheeks.
-    ctx.fillStyle = PALETTE.red;
+    // Red peaked cap, a brass badge, satchel strap and bag.
+    const cg3 = ctx.createLinearGradient(-26, -26, 26, 0);
+    cg3.addColorStop(0, '#c65a40');
+    cg3.addColorStop(1, '#7e2f1e');
+    ctx.fillStyle = cg3;
     ctx.beginPath();
-    ctx.arc(0, -138, 26, Math.PI, Math.PI * 2);
+    ctx.arc(0, -14, 26, Math.PI, Math.PI * 2);
     ctx.fill();
-    ctx.fillRect(-28, -140, 56, 7);
+    ctx.fillRect(-30, -17, 60, 7);
     ctx.strokeStyle = PALETTE.ink;
-    ctx.strokeRect(-28, -140, 56, 7);
-    ctx.fillStyle = 'rgba(200, 90, 60, 0.6)';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(-30, -17, 60, 7);
+    ctx.fillStyle = PALETTE.brass;
     ctx.beginPath();
-    ctx.arc(-16, -114, 6, 0, Math.PI * 2);
-    ctx.arc(16, -114, 6, 0, Math.PI * 2);
+    ctx.arc(0, -22, 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#4a2c14';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(-32, -95);
-    ctx.lineTo(32, -20);
+    ctx.moveTo(-34, 27);
+    ctx.lineTo(34, 100);
     ctx.stroke();
-    ctx.fillStyle = '#6b4423';
-    ctx.fillRect(18, -38, 26, 22);
-    ctx.strokeRect(18, -38, 26, 22);
-  } else {
-    // Weaver: grey bun, round glasses, purple shawl.
-    ctx.fillStyle = '#c9c2b8';
+    const sg = ctx.createLinearGradient(16, 82, 46, 108);
+    sg.addColorStop(0, '#8a5a30');
+    sg.addColorStop(1, '#54341a');
+    ctx.fillStyle = sg;
+    ctx.fillRect(16, 82, 28, 24);
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(16, 82, 28, 24);
+    ctx.fillStyle = PALETTE.cream;
+    ctx.fillRect(20, 86, 20, 9);
+    ctx.strokeRect(20, 86, 20, 9);
+  } else if (c.id === 'weaver') {
+    // Grey bun, silver hair, round glasses, fringed shawl.
+    ctx.fillStyle = '#d8d2c6';
     ctx.beginPath();
-    ctx.arc(0, -150, 11, 0, Math.PI * 2);
+    ctx.arc(0, -30, 11, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = PALETTE.ink;
     ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.strokeStyle = PALETTE.ink;
+    const hg3 = ctx.createLinearGradient(-26, -26, 26, 4);
+    hg3.addColorStop(0, '#ddd6c8');
+    hg3.addColorStop(1, '#a89f8e');
+    ctx.fillStyle = hg3;
+    ctx.beginPath();
+    ctx.arc(0, -6, 26, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.quadraticCurveTo(0, -18, -26, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#8a8272';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(-10, -124, 8, 0, Math.PI * 2);
-    ctx.arc(10, -124, 8, 0, Math.PI * 2);
-    ctx.moveTo(-2, -124);
-    ctx.lineTo(2, -124);
+    ctx.arc(-10, -2, 9, 0, Math.PI * 2);
+    ctx.arc(10, -2, 9, 0, Math.PI * 2);
+    ctx.moveTo(-1, -2);
+    ctx.lineTo(1, -2);
     ctx.stroke();
-    ctx.fillStyle = '#7a5a8a';
+    const shg = ctx.createLinearGradient(-40, 24, 40, 84);
+    shg.addColorStop(0, '#8a6a9e');
+    shg.addColorStop(1, '#543e66');
+    ctx.fillStyle = shg;
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(-40, -95);
-    ctx.quadraticCurveTo(0, -70, 40, -95);
-    ctx.lineTo(30, -60);
-    ctx.quadraticCurveTo(0, -42, -30, -60);
+    ctx.moveTo(-40, 26);
+    ctx.quadraticCurveTo(0, 52, 40, 26);
+    ctx.lineTo(31, 62);
+    ctx.quadraticCurveTo(0, 80, -31, 62);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(242, 227, 194, 0.6)';
+    ctx.lineWidth = 2;
+    for (const fx of [-24, -8, 8, 24]) {
+      ctx.beginPath();
+      ctx.moveTo(fx, 66);
+      ctx.lineTo(fx, 76);
+      ctx.stroke();
+    }
+  } else {
+    // Beekeeper: wide-brim hat and a dotted veil over the
+    // face, a honey-gold smock and one friendly bee.
+    const hg4 = ctx.createLinearGradient(-30, -30, 30, -10);
+    hg4.addColorStop(0, '#f2e3c2');
+    hg4.addColorStop(1, '#cbb27e');
+    ctx.fillStyle = hg4;
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, -18, 40, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(-20, -38, 40, 20);
+    ctx.strokeRect(-20, -38, 40, 20);
+    ctx.fillStyle = PALETTE.amber;
+    ctx.fillRect(-20, -24, 40, 6);
+    // The veil: a translucent net from brim to shoulders.
+    ctx.fillStyle = 'rgba(247, 241, 226, 0.34)';
+    ctx.strokeStyle = 'rgba(90, 75, 50, 0.75)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-30, -14);
+    ctx.lineTo(30, -14);
+    ctx.lineTo(34, 34);
+    ctx.quadraticCurveTo(0, 44, -34, 34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(90, 75, 50, 0.5)';
+    for (let vy = -6; vy <= 30; vy += 9) {
+      for (let vx = -24; vx <= 24; vx += 8) {
+        ctx.beginPath();
+        ctx.arc(vx + ((vy / 9) % 2) * 4, vy, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Smock pocket with a honey dipper.
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-12, 74, 24, 18);
+    ctx.strokeStyle = '#8a5a28';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(2, 74);
+    ctx.lineTo(10, 60);
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.amber;
+    ctx.beginPath();
+    ctx.arc(11, 57, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // One bee, circling friendly.
+    ctx.fillStyle = '#e8c33c';
+    ctx.beginPath();
+    ctx.ellipse(40, -2, 6, 4.5, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(38, -6);
+    ctx.lineTo(38, 2);
+    ctx.moveTo(43, -5);
+    ctx.lineTo(43, 1);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.beginPath();
+    ctx.ellipse(37, -9, 4.5, 2.6, -0.5, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -470,8 +860,31 @@ function drawScene(ctx, now) {
   if (roomId === 'pantry') {
     drawSteam(ctx, 905, 380, now);
     if (PUZZLE.brewed) drawSteam(ctx, 905, 330, now);
+    if (PUZZLE.sugarRevealed) {
+      // The found sugar tin, sitting in front of the sack.
+      ctx.save();
+      ctx.fillStyle = '#b8b0a0';
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(88, 596, 44, 40);
+      ctx.strokeRect(88, 596, 44, 40);
+      ctx.fillStyle = PALETTE.amber;
+      ctx.fillRect(84, 588, 52, 10);
+      ctx.strokeRect(84, 588, 52, 10);
+      ctx.fillStyle = '#171008';
+      ctx.font = 'bold 10px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('SUGAR', 110, 620);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
   }
   drawPip(ctx, PIP.x, PIP.y, PIP.scale, PIP.walking || PIP.poseWalk, PIP.bobPhase, PIP.facing);
+  if (typeof inventoryHas === 'function' && inventoryHas('cup')) {
+    // Steam curls off the cup on Pip's tray.
+    drawSteam(ctx, PIP.x + PIP.facing * 62 * PIP.scale,
+      PIP.y - 152 * PIP.scale, now);
+  }
   if (roomId === 'pantry' && PUZZLE.chestUnlocked) {
     // The open chest glows faintly once unlocked.
     ctx.save();
@@ -486,7 +899,7 @@ function drawDialogueBox(ctx) {
   if (!DIALOGUE.visible) return;
   ctx.save();
   const x = 90;
-  const y = 540;
+  const y = 498;
   const w = 1100;
   const h = 148;
   ctx.fillStyle = 'rgba(28, 20, 10, 0.94)';
@@ -580,7 +993,7 @@ function drawChoiceMenu(ctx) {
 function drawClockPanel(ctx) {
   if (G.mode !== 'clock') return;
   ctx.save();
-  const panel = { x: 330, y: 150, w: 620, h: 460 };
+  const panel = { x: 330, y: 96, w: 620, h: 580 };
   ctx.fillStyle = 'rgba(10, 8, 4, 0.5)';
   ctx.fillRect(0, 0, 1280, 800);
   ctx.fillStyle = 'rgba(28, 20, 10, 0.97)';
@@ -597,13 +1010,13 @@ function drawClockPanel(ctx) {
   ctx.fillStyle = PALETTE.cream;
   ctx.font = '16px Georgia, serif';
   const sub = wrapText(ctx,
-    'Three cogs, three customers. Turn the hands in the order they came to the shop.',
+    'Four cogs turning, four customers. Turn the hands in the order they came to the shop.',
     panel.w - 60);
   for (let i = 0; i < sub.length; i++) {
     ctx.fillText(sub[i], panel.x + 30, panel.y + 80 + i * 22);
   }
   // Order dots: filled for each correct pick so far.
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     ctx.beginPath();
     ctx.arc(panel.x + 44 + i * 30, panel.y + 135, 9, 0, Math.PI * 2);
     ctx.fillStyle = i < PUZZLE.clockPicked.length ? PALETTE.amber : 'rgba(242,227,194,0.25)';
@@ -694,11 +1107,11 @@ function drawTitleScreen(ctx, now) {
   ctx.fillText('Tea Shop', 640, 315);
   ctx.fillStyle = PALETTE.amber;
   ctx.font = '21px Georgia, serif';
-  ctx.fillText('Three customers. Three stories. One tea each — brewed from what they tell you.',
+  ctx.fillText('Four customers. Four stories. One tea each — brewed from what they tell you.',
     640, 365);
   ctx.fillStyle = 'rgba(242, 227, 194, 0.85)';
   ctx.font = '16px Georgia, serif';
-  ctx.fillText('2 rooms  \u00b7  9 hotspots  \u00b7  3 customers  \u00b7  25 remembered lines  \u00b7  2 endings',
+  ctx.fillText('2 rooms  \u00b7  14 hotspots  \u00b7  4 customers  \u00b7  49 dialogue lines  \u00b7  2 endings',
     640, 400);
   const pulse = 0.6 + 0.4 * Math.sin(now / 400);
   ctx.fillStyle = 'rgba(242, 227, 194, ' + pulse.toFixed(3) + ')';
@@ -719,7 +1132,7 @@ function drawEndScreen(ctx, now) {
   ctx.fillStyle = 'rgba(10, 8, 4, 0.72)';
   ctx.fillRect(0, 0, 1280, 800);
   ctx.save();
-  const panel = { x: 290, y: 150, w: 700, h: 470 };
+  const panel = { x: 290, y: 120, w: 700, h: 540 };
   ctx.fillStyle = 'rgba(28, 20, 10, 0.97)';
   ctx.strokeStyle = PALETTE.brass;
   ctx.lineWidth = 3;
@@ -743,18 +1156,40 @@ function drawEndScreen(ctx, now) {
   for (let i = 0; i < lines.length; i++) {
     ctx.fillText(lines[i], 640, panel.y + 130 + i * 30);
   }
+  let statsY = panel.y + 220;
+  if (!win && PUZZLE.memoryLog.length > 0) {
+    // The fail screen reads Marlo's book aloud: the three
+    // mistakes, written out in full, before any retry.
+    ctx.fillStyle = '#e8a08a';
+    ctx.font = 'bold 17px Georgia, serif';
+    ctx.fillText('From Marlo\u2019s book — your three mistakes:', 640, panel.y + 205);
+    ctx.fillStyle = PALETTE.cream;
+    ctx.font = '16px Georgia, serif';
+    let ly = panel.y + 234;
+    for (let i = 0; i < PUZZLE.memoryLog.length; i++) {
+      const wrapped = wrapText(ctx, (i + 1) + '. ' + PUZZLE.memoryLog[i], panel.w - 90);
+      for (const wl of wrapped) {
+        ctx.fillText(wl, 640, ly);
+        ly += 22;
+      }
+      ly += 4;
+    }
+    statsY = ly + 14;
+  }
   const stats = [
-    'Teas served: ' + PUZZLE.servedCount + '/3',
+    'Teas served: ' + PUZZLE.servedCount + '/4',
+    'Cogs fitted: ' + PUZZLE.cogsInstalled + '/4',
     'Memories kept: ' + PUZZLE.memory + '/3',
     'Clicks: ' + G.clicks,
     'Time: ' + formatTime((G.endTime || Date.now()) - G.startTime)
   ];
+  if (!win) stats.splice(1, 1);
   ctx.font = '18px Georgia, serif';
   ctx.fillStyle = PALETTE.amber;
   for (let i = 0; i < stats.length; i++) {
-    ctx.fillText(stats[i], 640, panel.y + 220 + i * 32);
+    ctx.fillText(stats[i], 640, statsY + i * 27);
   }
-  const btn = { x: 540, y: panel.y + 380, w: 200, h: 52 };
+  const btn = { x: 540, y: panel.y + 466, w: 200, h: 52 };
   G.endButton = btn;
   const pulse = 0.7 + 0.3 * Math.sin(now / 400);
   ctx.fillStyle = 'rgba(217, 164, 65, ' + pulse.toFixed(3) + ')';

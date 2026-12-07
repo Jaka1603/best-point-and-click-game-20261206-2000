@@ -24,7 +24,11 @@ const PUZZLE = {
   tokens: 0,
   memory: 0,
   memoryLog: [],
+  successLog: [],
+  lastWrong: '',
   servedCount: 0,
+  cogsInstalled: 0,
+  sugarRevealed: false,
   clockPicked: [],
   clockDone: false
 };
@@ -73,23 +77,32 @@ function serveCustomer() {
     say(c.intro.concat([c.hint]));
     return;
   }
-  const right = G.cupRecipe.tea === c.hintTea && G.cupRecipe.add === c.hintAdd;
+  const recipe = G.cupRecipe;
+  const right = recipe.tea === c.hintTea && recipe.add === c.hintAdd;
   inventoryRemove('cup');
   G.cupRecipe = null;
   if (right) {
     G.served.push(c.id);
     PUZZLE.servedCount++;
     PUZZLE.tokens++;
-    inventoryAdd('cog');
+    PUZZLE.successLog.push(c.id);
+    // Each cog arrives with its own small problem to solve.
+    if (c.id === 'weaver') inventoryAdd('cogRusty');
+    else if (c.id === 'beekeeper') inventoryAdd('honeyJar');
+    else inventoryAdd('cog');
     playSfx('token');
-    say([c.served, c.tokenLine]);
-    if (PUZZLE.tokens >= 3) {
-      G.clockReady = true;
-    }
+    showSuccessBanner(successBannerText(c.id));
+    say([c.served, c.tokenLine, marloSuccessLine(c.id)]);
     nextCustomer();
   } else {
     PUZZLE.memory++;
-    PUZZLE.memoryLog.push(c.id);
+    PUZZLE.lastWrong = c.id;
+    const teaName = TEAS.find((t) => t.id === recipe.tea).name;
+    const addName = ADDS.find((a) => a.id === recipe.add).name;
+    const wantTea = TEAS.find((t) => t.id === c.hintTea).name;
+    const wantAdd = ADDS.find((a) => a.id === c.hintAdd).name;
+    PUZZLE.memoryLog.push(c.short + ': served ' + teaName + ' + ' + addName +
+      ' — needed ' + wantTea + ' + ' + wantAdd);
     playSfx('remember');
     showMemoryBanner(memoryBannerText(c.id));
     say([marloMemoryLine(c.id),
@@ -101,8 +114,55 @@ function serveCustomer() {
   }
 }
 
+// Combine two inventory items — the game's two-step fixes.
+// The linen cloth polishes the weaver's rusty cog clean; the
+// sugar tongs fish the beekeeper's cog out of its honey jar.
+// Returns true when a combination happened.
+function tryCombine(a, b) {
+  const pair = [a, b].sort().join('+');
+  if (pair === 'cloth+cogRusty') {
+    inventoryRemove('cogRusty');
+    inventoryRemove('cloth');
+    inventoryAdd('cog');
+    INVENTORY.selected = null;
+    playSfx('token');
+    say(['Pip: The linen cloth takes the rust right off. The weaver\u2019s cog shines like new.']);
+    return true;
+  }
+  if (pair === 'honeyJar+tongs') {
+    inventoryRemove('honeyJar');
+    inventoryAdd('cog');
+    INVENTORY.selected = null;
+    playSfx('token');
+    say(['Pip: The sugar tongs grip, twist — and out comes the beekeeper\u2019s cog, dripping honey.']);
+    return true;
+  }
+  return false;
+}
+
+// Fit one clean cog into the giant clock. The clock only
+// opens its order puzzle once all four cogs are turning.
+function installCog() {
+  if (!inventoryHas('cog')) {
+    say(['Pip: No clean cog to fit. A rusty one will not turn, and one in honey will not either.']);
+    return;
+  }
+  inventoryRemove('cog');
+  INVENTORY.selected = null;
+  PUZZLE.cogsInstalled++;
+  playSfx('token');
+  if (PUZZLE.cogsInstalled >= 4) {
+    G.clockReady = true;
+    say(['Pip: The fourth cog clicks home. The whole clock shivers awake.',
+      MARLO_LINES.clockHint]);
+  } else {
+    say(['Pip: Cog ' + PUZZLE.cogsInstalled + ' of 4 fitted. The clock ticks a little steadier.']);
+  }
+}
+
 // The giant clock: turn its hands in the order the customers
-// came — Watchman, Postman, Weaver. A wrong pick just resets.
+// came — Watchman, Postman, Weaver, Beekeeper. A wrong pick
+// just resets the hands.
 function clockPick(customerId) {
   const order = CUSTOMERS.map((c) => c.id);
   const next = order[PUZZLE.clockPicked.length];
@@ -110,7 +170,7 @@ function clockPick(customerId) {
     PUZZLE.clockPicked.push(customerId);
     G.clockHint = '';
     playSfx('click');
-    if (PUZZLE.clockPicked.length === 3) {
+    if (PUZZLE.clockPicked.length === 4) {
       PUZZLE.clockDone = true;
       G.mode = 'win';
       G.endTime = Date.now();
@@ -131,7 +191,11 @@ function resetPuzzle() {
   PUZZLE.tokens = 0;
   PUZZLE.memory = 0;
   PUZZLE.memoryLog = [];
+  PUZZLE.successLog = [];
+  PUZZLE.lastWrong = '';
   PUZZLE.servedCount = 0;
+  PUZZLE.cogsInstalled = 0;
+  PUZZLE.sugarRevealed = false;
   PUZZLE.clockPicked = [];
   PUZZLE.clockDone = false;
 }

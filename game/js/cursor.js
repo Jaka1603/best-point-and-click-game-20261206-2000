@@ -15,7 +15,10 @@ function cursorVerbFor(h) {
   if (!h) return 'Walk';
   if (h.id === 'clock' || h.id === 'menu' || h.id === 'window') return 'Look';
   if (h.id === 'marlo' || h.id === 'customer') return 'Talk';
+  if (h.id === 'flourSack') return 'Look';
   if (h.id === 'teaChest' || h.id === 'spiceRack') return 'Take';
+  if (h.id === 'herbPot' || h.id === 'fruitBasket') return 'Take';
+  if (h.id === 'clothShelf') return 'Take';
   if (h.id === 'kettle') return 'Use';
   return 'Go';
 }
@@ -39,12 +42,16 @@ function drawCursor(ctx) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  // Verb tag beside the pointer.
+  // Verb tag beside the pointer. The tag flips to the left
+  // of the pointer near the right edge and clamps inside
+  // the frame on every side, so it is never clipped.
   const label = CURSOR.hover ? v + ' ' + CURSOR.hover.label : v;
   ctx.font = 'bold 15px Georgia, serif';
   const w = ctx.measureText(label).width + 18;
-  const bx = Math.min(x + 20, 1280 - w - 8);
-  const by = y + 14;
+  let bx = x + 20;
+  if (bx + w > 1280 - 8) bx = x - w - 8;
+  bx = Math.max(8, Math.min(bx, 1280 - w - 8));
+  const by = Math.max(54, Math.min(y + 14, 800 - 96));
   ctx.fillStyle = 'rgba(23, 16, 8, 0.92)';
   ctx.strokeStyle = PALETTE.brass;
   ctx.beginPath();

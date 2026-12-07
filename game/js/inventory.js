@@ -13,7 +13,10 @@ const ITEMS = {
   sugar: { id: 'sugar', name: 'Sugar', kind: 'add', color: '#f2ead8' },
   lemon: { id: 'lemon', name: 'Lemon Peel', kind: 'add', color: '#e8d84a' },
   cup: { id: 'cup', name: 'Cup of Tea', kind: 'cup', color: '#f2e3c2' },
-  cog: { id: 'cog', name: 'Clock Cog', kind: 'token', color: '#c9963c' }
+  cog: { id: 'cog', name: 'Clock Cog', kind: 'token', color: '#c9963c' },
+  cloth: { id: 'cloth', name: 'Linen Cloth', kind: 'tool', color: '#e8e0cc' },
+  cogRusty: { id: 'cogRusty', name: 'Rusty Cog', kind: 'token', color: '#8a5a34' },
+  honeyJar: { id: 'honeyJar', name: 'Cog in Honey Jar', kind: 'token', color: '#e8a83c' }
 };
 
 const INVENTORY = {
@@ -154,7 +157,38 @@ function drawItemIcon(ctx, id, cx, cy, s) {
     ctx.moveTo(4, -12);
     ctx.quadraticCurveTo(8, -18, 4, -22);
     ctx.stroke();
-  } else if (id === 'cog') {
+  } else if (id === 'cloth') {
+    ctx.beginPath();
+    ctx.moveTo(-13, -10);
+    ctx.lineTo(13, -10);
+    ctx.lineTo(10, 12);
+    ctx.lineTo(-10, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-11, -2);
+    ctx.lineTo(11, -2);
+    ctx.moveTo(-10, 5);
+    ctx.lineTo(10, 5);
+    ctx.stroke();
+  } else if (id === 'honeyJar') {
+    ctx.fillRect(-11, -8, 22, 24);
+    ctx.strokeRect(-11, -8, 22, 24);
+    ctx.beginPath();
+    ctx.moveTo(-11, -8);
+    ctx.lineTo(-7, -15);
+    ctx.lineTo(7, -15);
+    ctx.lineTo(11, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#c9963c';
+    ctx.beginPath();
+    ctx.arc(0, 5, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (id === 'cog' || id === 'cogRusty') {
     ctx.beginPath();
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;

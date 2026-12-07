@@ -5,9 +5,10 @@
 [![reward](https://make.fun/badge/best-point-and-click-game-20261206-2000/Jaka1603/best-point-and-click-game-20261206-2000/reward.svg)](https://make.fun/bounty/best-point-and-click-game-20261206-2000?utm_source=github&utm_medium=readme&utm_campaign=best-point-and-click-game-20261206-2000)
 
 A complete, original point-and-click game. Pip, the tea server, works
-a shift in Marlo's clockwork tea shop: three customers, three stories,
+a shift in Marlo's clockwork tea shop: four customers, four stories,
 one tea each — brewed from what they tell you, never from guessing.
-Marlo remembers every mistake you make.
+Marlo remembers every mistake you make — and every serve you get
+right, in green ink.
 
 ## How to play
 
@@ -15,23 +16,37 @@ Open `game/index.html` in a desktop browser (or serve `game/` with
 any static server). No network, no build step.
 
 - **Click a hotspot** — Pip walks there and uses it, in one click.
+  Hotspots carry a small glowing diamond marker, never a frame.
 - **Hover** — the cursor answers with a verb: Look, Talk, Take, Use, Go.
 - **Talk to each customer** — their story hints the tea and the
-  sweetener they need.
-- **Brew in the pantry** — unlock the tea chest with the Brass Key,
-  pick a tea, pick a sweetener from the spice rack, brew at the kettle.
-- **Serve the cup** — click the customer while carrying it.
+  sweetener they need. Talk again for a deeper beat of the story
+  and the hint told once more.
+- **Explore the pantry** — unlock the tea chest with the Brass Key
+  for chamomile and black tea; pick mint from the herb pot; find
+  the sugar tin hidden behind the flour sack; take lemon peel
+  from the fruit basket; honey waits on the spice rack.
+- **Brew at the kettle, serve the cup** — click the customer while
+  carrying it.
 - **Wrong tea?** Marlo writes it down. Three mistakes and the shop
-  closes early.
-- **Three clock cogs** — wind the giant clock in the order the
-  customers came, and hear twelve chimes.
+  closes early — the closing screen reads his book back to you:
+  all three mistakes, in full, before you may retry.
+- **Four clock cogs** — each customer pays with a cog, and each cog
+  has a problem: the Weaver's is rusty (polish it with the linen
+  cloth from the pantry shelf), the Beekeeper's is stuck in a jar
+  of honey (fish it out with the Sugar Tongs). Fit the four cogs
+  into the giant clock one by one, then turn its spoon hands in
+  the order the customers came, and hear twelve chimes.
 
 ## What's inside
 
-- 2 rooms, 9 hotspots, 3 customers, 25 remembered dialogue lines, 2 endings
+- 2 rooms, 14 hotspots, 4 customers, 49 dialogue lines, 2 endings
 - A named mechanic: **MARLO REMEMBERS** — the NPC memory ribbon
+  (red pips for mistakes, green ticks for serves he remembers kindly)
+- Two real item combinations, a hidden-object sugar tin, and a
+  four-step cog-fitting endgame before the clock-order puzzle
 - Painted backgrounds in one warm storybook oil-paint direction,
-  code-drawn puppet characters with thick outlines
+  code-drawn puppet characters repainted with gradient shading,
+  detailed faces and soft floor shadows in the same palette
 - Synthesized WebAudio sounds, no audio files
 - Deterministic screenshot staging: `?shot=1..4`
 
